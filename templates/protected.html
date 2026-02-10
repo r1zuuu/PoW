@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Protected Resource</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: monospace; background: #ffffff; color: #111111; padding: 20px; }
+        .container { max-width: 600px; margin: 0 auto; }
+        h1 { font-size: 18px; margin-bottom: 20px; }
+        p { margin: 10px 0; font-size: 13px; line-height: 1.6; }
+        .info { background: #f3f3f3; padding: 15px; margin: 10px 0; border-left: 2px solid #111111; }
+        span { color: #111111; }
+        a { color: #111111; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>Protected Resource</h1>
+    
+    <div class="info">
+        <p>You have successfully proven you are not a bot.</p>
+    </div>
+    
+    <div class="info">
+        <p>Proof Token: <span>{{ proof }}</span></p>
+    </div>
+    
+    <div class="info">
+        <p>Nonce (X): <span>{{ x }}</span></p>
+    </div>
+    
+    <p><a href="/">Back to home</a></p>
+</div>
+</body>
+</html>

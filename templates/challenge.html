@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>PoW Solver</title>
+<style>
+body {
+    font-family: monospace;
+    max-width: 800px;
+    margin: 30px auto;
+    padding: 20px;
+    background: #ffffff;
+    color: #111111;
+}
+h1 {
+    font-size: 18px;
+    margin: 10px 0;
+    border-bottom: 1px solid #111111;
+    padding-bottom: 10px;
+}
+p { margin: 8px 0; }
+#status {
+    display: block;
+    margin: 15px 0;
+    padding: 10px;
+    background: #f3f3f3;
+    border: 1px solid #cccccc;
+    font-weight: bold;
+}
+#current-hash {
+    display: block;
+    margin: 10px 0;
+    padding: 10px;
+    background: #f7f7f7;
+    word-break: break-all;
+    font-size: 12px;
+    border: 1px solid #cccccc;
+    min-height: 60px;
+}
+#hash-history {
+    margin: 10px 0;
+    padding: 10px;
+    background: #f7f7f7;
+    border: 1px solid #cccccc;
+    max-height: 200px;
+    overflow-y: auto;
+    font-size: 11px;
+}
+.hash-line {
+    margin: 2px 0;
+    padding: 2px 5px;
+}
+.hash-line.valid {
+    background: #e6ffe6;
+    color: #111111;
+    font-weight: bold;
+}
+#success-section {
+    display: none;
+    margin-top: 20px;
+    padding: 15px;
+    background: #f0f0f0;
+    border: 1px solid #111111;
+}
+.stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin: 10px 0;
+}
+.stat-box {
+    background: #f7f7f7;
+    padding: 10px;
+    border: 1px solid #cccccc;
+}
+</style>
+</head>
+<body>
+<h1>🔐 Proof-of-Work Challenge</h1>
+
+<div class="stats">
+    <div class="stat-box">
+        <strong>BASE:</strong><br>
+        <span>{{ BASE }}</span>
+    </div>
+    <div class="stat-box">
+        <strong>DIFFICULTY:</strong><br>
+        <span>{{ DIFFICULTY }} zeros</span>
+    </div>
+</div>
+
+<p id="status">🚀 Initializing...</p>
+
+<div class="stats">
+    <div class="stat-box">
+        <strong>Iterations:</strong><br>
+        <span id="nonce-display" style="font-size: 18px;">0</span>
+    </div>
+    <div class="stat-box">
+        <strong>Hash Rate:</strong><br>
+        <span id="hash-rate-display" style="font-size: 18px;">0</span> H/s
+    </div>
+</div>
+
+<p><strong>Current hash (checking):</strong></p>
+<pre id="current-hash">Waiting for first hash...</pre>
+
+<p><strong>Recent hashes:</strong></p>
+<div id="hash-history"></div>
+
+<div id="success-section">
+    <h2>✅ VALID PROOF FOUND!</h2>
+    <p><strong>X (Nonce):</strong> <span id="final-x" style="font-size: 20px;"></span></p>
+    <p><strong>Hash:</strong> <span id="final-hash" style="word-break: break-all;"></span></p>
+    <p style="margin-top: 15px; padding: 10px; background: #f3f3f3;">
+        Submitting to server for verification...
+    </p>
+</div>
+
+<script>
+const BASE = "{{ BASE }}";
+const DIFFICULTY = {{ DIFFICULTY }};
+
+const statusEl = document.getElementById('status');
+const nonceEl = document.getElementById('nonce-display');
+const hashRateEl = document.getElementById('hash-rate-display');
+const currentHashEl = document.getElementById('current-hash');
+const hashHistoryEl = document.getElementById('hash-history');
+const successSectionEl = document.getElementById('success-section');
+const finalXEl = document.getElementById('final-x');
+const finalHashEl = document.getElementById('final-hash');
+
+let currentX = 0;
+let foundProof = false;
+let startTime = Date.now();
+let lastUpdateTime = startTime;
+let totalHashes = 0;
+let hashHistory = [];
+
+// hashing
+function sha256(message) {
+    const encoder = new TextEncoder();
+    const data = encoder.encode(message);
+    return crypto.subtle.digest('SHA-256', data);
+}
+
+async function solveProofOfWork() {
+    const targetZeros = '0'.repeat(DIFFICULTY);
+    statusEl.textContent = '🔍 Mining... Looking for hash starting with ' + targetZeros;
+    
+    const batchSize = 100;
+    
+    while (!foundProof) {
+        for (let i = 0; i < batchSize && !foundProof; i++) {
+            const message = `${BASE}${currentX}`;
+            const hashBuffer = await sha256(message);
+            const hashArray = Array.from(new Uint8Array(hashBuffer));
+            const hashHex = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+            
+            totalHashes++;
+            
+            currentHashEl.textContent = `X=${currentX}: ${hashHex}`;
+            
+            if (currentX % 1000 === 0 || hashHex.startsWith('0')) {
+                addToHistory(currentX, hashHex, hashHex.startsWith(targetZeros));
+            }
+            
+            if (hashHex.startsWith(targetZeros)) {
+                foundProof = true;
+                return { x: currentX, hash: hashHex };
+            }
+            
+            currentX++;
+        }
+        
+        updateStats();
+        
+        await new Promise(resolve => setTimeout(resolve, 0));
+    }
+}
+
+function addToHistory(x, hash, isValid) {
+    const div = document.createElement('div');
+    div.className = 'hash-line' + (isValid ? ' valid' : '');
+    const shortHash = hash.substring(0, 16) + '...';
+    div.textContent = `X=${x}: ${shortHash} ${isValid ? '✅ VALID!' : ''}`;
+    hashHistoryEl.insertBefore(div, hashHistoryEl.firstChild);
+    
+    while (hashHistoryEl.children.length > 20) {
+        hashHistoryEl.removeChild(hashHistoryEl.lastChild);
+    }
+}
+
+function updateStats() {
+    const now = Date.now();
+    const elapsed = (now - startTime) / 1000;
+    const hashRate = Math.round(totalHashes / elapsed);
+    
+    nonceEl.textContent = currentX.toLocaleString();
+    hashRateEl.textContent = hashRate.toLocaleString();
+}
+
+async function submitProof(x, hash) {
+    try {
+        statusEl.textContent = '📤 Sending proof to server...';
+        
+        const response = await fetch('/solve', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ x: x })
+        });
+        
+        if (!response.ok) {
+            const errorData = await response.json();
+            throw new Error(errorData.error || `HTTP ${response.status}`);
+        }
+        
+        const data = await response.json();
+        if (!data.valid) throw new Error(data.error || 'Server rejected proof');
+        
+        return { x: data.x, proof: data.proof };
+    } catch (error) {
+        statusEl.textContent = '❌ Error: ' + error.message;
+        throw error;
+    }
+}
+
+async function runChallenge() {
+    try {
+        console.log('Starting PoW with BASE=' + BASE + ', DIFFICULTY=' + DIFFICULTY);
+        
+        const { x, hash } = await solveProofOfWork();
+        
+        successSectionEl.style.display = 'block';
+        finalXEl.textContent = x;
+        finalHashEl.textContent = hash;
+        
+        const elapsed = ((Date.now() - startTime) / 1000).toFixed(2);
+        statusEl.innerHTML = `✅ Found in ${elapsed}s! Verifying...`;
+        
+        const result = await submitProof(x, hash);
+        
+        statusEl.innerHTML = `✅ Verified! Redirecting to protected resource...`;
+        
+        setTimeout(() => {
+            window.location.href = `/protected?proof=${result.proof}&x=${result.x}`;
+        }, 2000);
+        
+    } catch (error) {
+        console.error('Challenge failed:', error);
+        statusEl.innerHTML = '❌ Failed: ' + error.message;
+    }
+}
+
+// start
+document.addEventListener('DOMContentLoaded', () => {
+    console.log('DOM loaded, starting challenge...');
+    runChallenge();
+});
+</script>
+</body>
+</html>

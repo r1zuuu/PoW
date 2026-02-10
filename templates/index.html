@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>PoW</title>
+<style>
+body { font-family: monospace; max-width: 600px; margin: 40px auto; padding: 20px; color: #111; background: #fff; }
+h1 { font-size: 18px; margin: 10px 0; }
+p { margin: 10px 0; line-height: 1.4; }
+a { background: #eee; color: #111; padding: 8px 16px; text-decoration: none; margin-top: 20px; display: inline-block; border: 1px solid #ccc; }
+a:hover { background: #e0e0e0; }
+</style>
+</head>
+<body>
+<h1>PoW Challenge</h1>
+<p>BASE: mini-cloudflare-2026</p>
+<p>DIFFICULTY: {{ DIFFICULTY }} (szuka {{ DIFFICULTY }} zer heksadecymalnych na poczatku SHA256)</p>
+<p>Serwer nigdy nie ufa - zawsze recalculates hash</p>
+<a href="/challenge">Start</a>
+</body>
+</html>
